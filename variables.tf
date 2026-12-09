@@ -22,6 +22,11 @@ Optional:
     - identity (block):
         - identity_ids (optional)
         - type (required)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -48,6 +53,12 @@ EOT
     identity = optional(object({
       identity_ids = optional(set(string))
       type         = string
+    }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
     }))
   }))
   validation {
@@ -82,5 +93,78 @@ EOT
     ])
     error_message = "Each actions list must contain at least 1 items"
   }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        length(v.resource_group_name) <= 90
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) > 90]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        !endswith(v.resource_group_name, ".")
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must not end with \".\"]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        length(v.resource_group_name) != 0
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: invalid when len(value) == 0]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        can(regex("^[-\\w._()]+$", v.resource_group_name))
+      )
+    ])
+    error_message = "[from resourcegroups.ValidateName: must match ^[-\\w._()]+$]"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        alltrue([for item in v.selectors : (length(item.name) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        alltrue([for item in v.steps : (length(item.name) > 0)])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        alltrue([for item in v.steps : (alltrue([for item in item.branch : (length(item.name) > 0)]))])
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        alltrue([for item in v.steps : (alltrue([for item in item.branch : (alltrue([for item in item.actions : (contains(["continuous", "delay", "discrete"], item.action_type))]))]))])
+      )
+    ])
+    error_message = "must be one of: continuous, delay, discrete"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        v.identity == null || (contains(["UserAssigned", "SystemAssigned"], v.identity.type))
+      )
+    ])
+    error_message = "must be one of: UserAssigned, SystemAssigned"
+  }
+  # Note: 5 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
