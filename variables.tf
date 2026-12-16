@@ -96,6 +96,14 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.chaos_studio_experiments : (
+        length(trimspace(v.location)) > 0
+      )
+    ])
+    error_message = "must not be empty"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
         length(v.resource_group_name) <= 90
       )
     ])
@@ -155,7 +163,7 @@ EOT
         alltrue([for item in v.steps : (alltrue([for item in item.branch : (alltrue([for item in item.actions : (contains(["continuous", "delay", "discrete"], item.action_type))]))]))])
       )
     ])
-    error_message = "must be one of: continuous, delay, discrete"
+    error_message = "must be one of: \"continuous\", \"delay\", \"discrete\""
   }
   validation {
     condition = alltrue([
@@ -163,8 +171,16 @@ EOT
         v.identity == null || (contains(["UserAssigned", "SystemAssigned"], v.identity.type))
       )
     ])
-    error_message = "must be one of: UserAssigned, SystemAssigned"
+    error_message = "must be one of: \"UserAssigned\", \"SystemAssigned\""
   }
-  # Note: 5 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  validation {
+    condition = alltrue([
+      for k, v in var.chaos_studio_experiments : (
+        v.identity == null || (v.identity.identity_ids == null || (alltrue([for x in v.identity.identity_ids : can(regex("^(/[^/]+/[^/]+)+$", x))])))
+      )
+    ])
+    error_message = "must be a valid Azure resource ID"
+  }
+  # Note: 2 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
